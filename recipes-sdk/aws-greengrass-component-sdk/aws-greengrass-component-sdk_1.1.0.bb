@@ -149,8 +149,15 @@ do_install() {
             install -m 0644 ${B}/target/${CARGO_TARGET_SUBDIR}/deps/libgg_sdk-*.rmeta ${D}${libdir}/rustlib/${RUST_HOST_SYS}/lib/
         fi
 
-        # Install C static library
-        install -m 0644 ${B}/target/${CARGO_TARGET_SUBDIR}/build/aws-greengrass-component-sdk-*/out/libgg-sdk.a ${D}${libdir}/
+        # Install C static library. The build script's out dir is
+        # build/<pkg>-<hash>/out before cargo 1.100 and build/<pkg>/<hash>/out
+        # from 1.100 on (the new build-dir layout). Take the newest match, so a
+        # tree built before and after the upgrade still installs this build's.
+        gg_lib=$(find ${B}/target/${CARGO_TARGET_SUBDIR}/build -path '*aws-greengrass-component-sdk*/out/libgg-sdk.a' -printf '%T@ %p\n' | sort -n | tail -n 1 | cut -d' ' -f2-)
+        if [ -z "$gg_lib" ]; then
+            bbfatal "libgg-sdk.a not found under ${B}/target/${CARGO_TARGET_SUBDIR}/build"
+        fi
+        install -m 0644 "$gg_lib" ${D}${libdir}/
 
         # Install headers
         install -d ${D}${includedir}/gg
